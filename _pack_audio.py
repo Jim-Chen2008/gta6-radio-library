@@ -117,6 +117,7 @@ blocks/  20 个电台文件夹，3,417 个音频
 播放器与字幕库：https://github.com/Jim-Chen2008/gta6-radio-library
 音频版权归 Rockstar Games / Take-Two，仅供个人学习研究，请勿公开分发。
 """
+    readme = readme.replace("20 个电台文件夹", "%d 个电台文件夹" % len(folders))
     rd = os.path.join(BASE, "_pack_readme.txt")
     open(rd, "w", encoding="utf-8").write(readme)
 
