@@ -169,12 +169,12 @@ const fmt = s => {
 };
 const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
 
-function showTip(){
+function showTip(m){
   const tip = document.getElementById("tip");
   tip.style.display = "block";
-  tip.innerHTML = location.protocol === "file:"
+  tip.innerHTML = m || (location.protocol === "file:"
     ? '直接打开文件时部分浏览器不允许读本地音频。想要「播放 + 字幕跟随」，请双击同目录的 <b>开始播放.bat</b>，它会用本地服务打开这个页面。'
-    : '当前是预览模式，读不到本地音频。<b>双击工作目录里的「开始播放.bat」</b>，用弹出的地址打开即可边听边看字幕。';
+    : '当前是预览模式，读不到本地音频。<b>双击工作目录里的「开始播放.bat」</b>，用弹出的地址打开即可边听边看字幕。');
 }
 if(location.protocol === "file:") showTip();
 else fetch("/ping",{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject()).then(t=>{
@@ -334,6 +334,11 @@ function srtOf(t){
 
 const audio = new Audio();
 audio.preload = "metadata";
+audio.addEventListener("error", ()=>{
+  if(!audio.getAttribute("src")) return;
+  showTip('音频读不到：本地服务可能已经停止，或文件不在原位。'
+    + '<b>双击「开始播放.bat」</b> 重新启动服务，然后刷新本页即可。');
+});
 let curTrack = null, curLines = [], activeIdx = -1;
 let contOn = false, rateVal = 1;
 
