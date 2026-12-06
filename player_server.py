@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """本地播放服务：把字幕页 + D/C 两处的音频一起供出去（只监听 127.0.0.1）"""
-import os, sys, re, webbrowser, threading, urllib.parse
+import os, sys, re, json, webbrowser, threading, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -12,17 +12,31 @@ CHUNK = 1 << 16
 
 
 def resolve(param):
-    """把 D:相对路径 / C:相对路径 还原成本地绝对路径，越界返回 None"""
+    """D:相对路径 / C:相对路径 → 本地绝对路径；P:包内相对路径 → 页面同目录。越界返回 None"""
     if not param or len(param) < 3 or param[1] != ":":
         return None
+    rel = param[2:].replace("\\", "/").lstrip("/")
+    if param[0].upper() == "P":
+        # 音频包解压到页面同目录时的相对路径：music/... 或 blocks/...
+        full = os.path.normpath(os.path.join(BASE, rel))
+        base_n = os.path.normpath(BASE).lower() + os.sep
+        if not full.lower().startswith(base_n):
+            return None
+        if not (full.startswith(os.path.join(BASE, "music")) or full.startswith(os.path.join(BASE, "blocks"))):
+            return None
+        return full
     root = ROOTS.get(param[0].upper())
     if not root:
         return None
-    rel = param[2:].replace("\\", "/").lstrip("/")
     full = os.path.normpath(os.path.join(root, rel))
     if not full.lower().startswith(os.path.normpath(root).lower() + os.sep):
         return None
     return full
+
+
+def portable():
+    """音频包是否就放在页面同目录（music/ + blocks/）"""
+    return os.path.isdir(os.path.join(BASE, "music")) and os.path.isdir(os.path.join(BASE, "blocks"))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -38,9 +52,9 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/index.html", "/" + PAGE):
             return self.send_file(os.path.join(BASE, PAGE))
         if path == "/ping":
-            body = b"ok"
+            body = json.dumps({"ok": True, "portable": portable()}).encode()
             self.send_response(200)
-            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)

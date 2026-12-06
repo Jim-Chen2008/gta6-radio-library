@@ -177,8 +177,9 @@ function showTip(){
     : '当前是预览模式，读不到本地音频。<b>双击工作目录里的「开始播放.bat」</b>，用弹出的地址打开即可边听边看字幕。';
 }
 if(location.protocol === "file:") showTip();
-else fetch("/ping",{cache:"no-store"}).then(r=>r.ok?r.text():Promise.reject()).then(t=>{
-  if(t.trim() !== "ok") throw new Error("not local");
+else fetch("/ping",{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject()).then(t=>{
+  if(!t || !t.ok) throw new Error("not local");
+  PORTABLE = !!t.portable;
 }).catch(showTip);
 
 document.getElementById("stats").innerHTML = [
@@ -336,12 +337,14 @@ audio.preload = "metadata";
 let curTrack = null, curLines = [], activeIdx = -1;
 let contOn = false, rateVal = 1;
 
-function audioURL(a){
+let PORTABLE = false;
+function audioURL(a, pk){
   if(!a) return "";
   if(location.protocol === "file:"){
     const base = a[0] === "D" ? "D:/viaudio/" : "C:/viaudio_video/";
     return "file:///" + encodeURI(base + a.slice(2));
   }
+  if(PORTABLE && pk) return "/audio?p=" + encodeURIComponent("P:" + pk);
   return "/audio?p=" + encodeURIComponent(a);
 }
 
@@ -470,7 +473,7 @@ function openTrack(n, row, autoplay, cueIdx){
   if(t.a){
     if(!sameTrack || !audio.getAttribute("src")){
       audio.removeAttribute("src");
-      audio.src = audioURL(t.a);
+      audio.src = audioURL(t.a, t.pk);
       audio.load();
     }
     audio.playbackRate = rateVal;
@@ -531,7 +534,7 @@ function openTrack(n, row, autoplay, cueIdx){
     const ext = /\.ogg$/i.test(t.a) ? ".ogg" : ".opus";
     const base = (t.t || "audio").replace(/[\\/:*?"<>|]/g,"_").slice(0,90);
     const a = document.createElement("a");
-    a.href = audioURL(t.a);
+    a.href = audioURL(t.a, t.pk);
     a.download = `${base} [${t.bank}_${t.esid || t.sid || "00000000"}]${ext}`;
     document.body.appendChild(a);
     a.click();

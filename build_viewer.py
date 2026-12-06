@@ -110,6 +110,17 @@ for n, tid, title, dur, info in cur.execute(
     })
 
 D_IDX, C_IDX = build_audio_index({int(t["bank"], 16) for t in tracks if t["bank"]})
+
+# 音频包内的相对路径：audio/music/ 与 audio/blocks/<电台文件夹>/
+RADIO_DIR = os.path.join(D_ROOT, "radio")
+FOLDER_BY_STATION = collections.defaultdict(list)
+if os.path.isdir(RADIO_DIR):
+    for _d in os.listdir(RADIO_DIR):
+        if os.path.isdir(os.path.join(RADIO_DIR, _d)) and " " in _d:
+            FOLDER_BY_STATION[_d.split(" ", 1)[1].strip()].append(_d)
+    for _k in FOLDER_BY_STATION:
+        FOLDER_BY_STATION[_k].sort(key=lambda x: -len(os.listdir(os.path.join(RADIO_DIR, x))))
+
 have = 0
 for t in tracks:
     b = t["bank"]
@@ -123,12 +134,20 @@ for t in tracks:
     t["esid"] = s
     t["src"] = "S" if p.startswith("D:") else ("B" if p else "")
     if not p:
-        t["part"], t["fname"] = "", ""
+        t["part"], t["fname"], t["pk"] = "", "", ""
     elif p.startswith("D:"):
         t["part"], t["fname"] = "blocks", os.path.basename(p[2:])
+        rel = p[2:]
+        if rel.startswith("radio/"):
+            folder = rel.split("/")[1]
+        else:
+            cand = FOLDER_BY_STATION.get(t["st"]) or []
+            folder = cand[0] if cand else "%s %s" % (b, t["st"])
+        t["pk"] = "blocks/%s/%s" % (folder, os.path.basename(p))
     else:
         # C:\viaudio_video 下的导出（music_all 93h、weazel ok 等）全部来自 music 分区
         t["part"], t["fname"] = "music", os.path.basename(p[2:])
+        t["pk"] = "music/%s" % os.path.basename(p)
     t["fsize"] = 0
     if p:
         abs_p = (D_ROOT if p.startswith("D:") else C_ROOT) + "/" + p[2:]
