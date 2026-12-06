@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radio Library · 广播语音字幕库</title>
+<style>
+  :root{
+    --bg:#f7f4f1; --panel:#fffefd; --ink:#1c1a19; --muted:#7b736e;
+    --line:#e9e2db; --accent:#e0457b; --accent2:#ff8a3d; --soft:#fdf1f5;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:15px/1.6 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  header{
+    padding:22px 30px 16px; border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,#fff 0%,#fdfbf9 100%);
+    position:sticky; top:0; z-index:20;
+  }
+  .title-row{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  h1{font-size:22px;margin:0;letter-spacing:-.3px}
+  h1 span{color:var(--accent)}
+  .sub{color:var(--muted);font-size:12.5px;letter-spacing:.02em}
+  .stats{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+  .stat{
+    background:var(--panel); border:1px solid var(--line); border-radius:999px;
+    padding:5px 13px; font-size:12.5px; color:var(--muted); display:flex; gap:6px; align-items:baseline;
+  }
+  .stat b{color:var(--ink);font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}
+  .toolbar{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+  input[type=search],select{
+    font:inherit;font-size:13.5px;padding:9px 12px;border:1px solid var(--line);
+    border-radius:10px;background:var(--panel);color:var(--ink);outline:none;
+  }
+  input[type=search]{flex:1;min-width:220px}
+  input[type=search]:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--soft)}
+  #tip{
+    display:none; margin-top:10px; padding:8px 12px; border-radius:10px;
+    background:#fff6e8; border:1px solid #f2d9b0; color:#7a5320; font-size:12.5px;
+  }
+  #tip a{color:#a35c00}
+  main{display:grid;grid-template-columns:minmax(320px,40%) 1fr;min-height:calc(100vh - 210px)}
+  #list{border-right:1px solid var(--line);overflow:auto;max-height:calc(100vh - 210px)}
+  .row{
+    padding:11px 20px;border-bottom:1px solid #f2ece7;cursor:pointer;
+    display:grid;grid-template-columns:1fr auto;gap:2px 12px;
+  }
+  .row:hover{background:#fff}
+  .row.sel{background:var(--soft);box-shadow:inset 3px 0 0 var(--accent)}
+  .row .t{font-size:13.5px;font-weight:600;line-height:1.45;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .m{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .d{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+  .row.playing .t{color:var(--accent)}
+  .row .hit{
+    grid-column:1/-1; margin-top:5px; padding:4px 8px; border-radius:7px;
+    background:#fbf1f5; font-size:12px; color:#5f5550; cursor:pointer;
+    display:flex; gap:7px; align-items:baseline; overflow:hidden;
+  }
+  .row .hit:hover{background:#f9e4ec}
+  .hit .hts{flex:none;font-size:11px;color:#a8768c;font-variant-numeric:tabular-nums}
+  .hit .htx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hit mark{background:#ffd9e7;color:#a81f52;border-radius:3px;padding:0 1px}
+  .hit .more{flex:none;font-size:11px;color:#a81f52;text-decoration:underline;cursor:pointer}
+  .hit.collapse{justify-content:center;color:#a81f52;font-size:11.5px}
+  .badge{
+    display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:6px;
+    background:#f1ece8;color:#6b625d;margin-right:6px;vertical-align:1px;
+  }
+  #detail{overflow:auto;max-height:calc(100vh - 210px);padding:26px 32px 60px}
+  .empty{color:var(--muted);font-size:14px;padding:60px 0;text-align:center}
+  .d-title{font-size:20px;font-weight:700;margin:0 0 4px;letter-spacing:-.2px}
+  .d-zh{font-size:14px;color:var(--accent);font-weight:600;margin-bottom:12px}
+  .d-meta{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+  .chip{font-size:12px;background:#f4efeb;border-radius:8px;padding:4px 10px;color:#5d5551}
+  .chip.mono,.bs{font-family:ui-monospace,Consolas,monospace}
+  .chip.mono{font-size:11px}
+  .bs{font-size:10.5px;color:#b3a8a1;letter-spacing:-.2px}
+  .chip.p-blocks{background:#e9f6ee;color:#2f7a4d}
+  .chip.p-music{background:#fff2df;color:#a3660a}
+  .chip.p-other{background:#f1ece8;color:#6b625d}
+  .extract{
+    display:flex;flex-wrap:wrap;gap:5px 16px;align-items:baseline;
+    background:#f7f5f3;border:1px solid var(--line);border-radius:10px;
+    padding:9px 12px;margin:0 0 14px;font-size:11.5px;
+  }
+  .kx{color:#a89c94;font-size:10px;letter-spacing:.04em;margin-right:5px}
+  .kv{font-family:ui-monospace,Consolas,monospace;color:#3b3532;user-select:all}
+  .extract button{margin-left:auto;padding:3px 9px;font-size:11px;border-radius:7px}
+  .player{
+    display:flex;align-items:center;gap:12px;padding:10px 14px;margin-bottom:14px;
+    border:1px solid var(--line);background:#fff;border-radius:12px;
+    position:sticky;top:0;z-index:5;
+  }
+  .pp{
+    width:38px;height:38px;flex:none;border-radius:50%;border:0;cursor:pointer;
+    background:var(--accent);color:#fff;font-size:13px;display:grid;place-items:center;
+  }
+  .pp:hover{background:#c93a6c}
+  .pp:disabled{background:#d8d2cc;cursor:not-allowed}
+  .ptime{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
+  .ptime b{color:var(--ink);font-weight:600}
+  #seek{flex:1;accent-color:var(--accent);cursor:pointer;min-width:80px}
+  .player select{padding:4px 6px;font-size:12px;border-radius:8px}
+  .cont{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer}
+  .cont input{accent-color:var(--accent)}
+  .actions{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  button{
+    font:inherit;font-size:12.5px;padding:7px 14px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:var(--panel);color:var(--ink);
+  }
+  button:hover{border-color:var(--accent);color:var(--accent)}
+  .line{
+    display:grid;grid-template-columns:64px 1fr;gap:14px;padding:7px 10px;margin:0 -10px;
+    border-bottom:1px dashed #f0e9e4;border-radius:8px;cursor:pointer;
+  }
+  .line:hover{background:#fbf6f8}
+  .line.active{background:var(--soft);box-shadow:inset 3px 0 0 var(--accent)}
+  .line.active .zh{color:var(--accent)}
+  .ts{font-size:11.5px;color:#a89e97;font-variant-numeric:tabular-nums;padding-top:3px}
+  .en{font-size:13.5px;color:#3a3532}
+  .zh{font-size:14px;color:var(--ink);font-weight:500;margin-top:2px}
+  #more{width:100%;margin:14px 0;border-style:dashed}
+  @media (max-width:820px){
+    main{grid-template-columns:1fr}
+    #list{max-height:40vh;border-right:0;border-bottom:1px solid var(--line)}
+    #detail{max-height:none;padding:20px}
+    .player{flex-wrap:wrap}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="title-row">
+    <h1>Radio Library <span>· 罪恶城广播语音库</span></h1>
+    <div class="sub">GTA VI Vice City radio speech + 中英双语字幕 · 边听边看</div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div id="tip"></div>
+  <div class="toolbar">
+    <input type="search" id="q" placeholder="搜标题或台词，点结果直接跳到那一句…（按 / 聚焦）">
+    <select id="st"><option value="">全部电台 · All stations</option></select>
+    <select id="cat"><option value="">全部分类 · All types</option></select>
+    <select id="sort">
+      <option value="n">按序号 · Index</option>
+      <option value="dur">按时长 · Duration</option>
+      <option value="cc">按字幕数 · Cues</option>
+    </select>
+  </div>
+</header>
+<main>
+  <div id="list"></div>
+  <div id="detail"><div class="empty">← 左边点一条，右边边听边看中英字幕<br><span style="font-size:12.5px">Pick a clip: play it and follow the bilingual subtitles</span></div></div>
+</main>
+
+<script>
+/*__DATA__*/
+const D = window.DATA, T = D.tracks, C = D.cues;
+const catMap = Object.fromEntries(D.cats.map(c=>[c.k,c]));
+const fmt = s => {
+  s = Math.max(0, Math.round(s||0));
+  const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
+  return (h?h+":":"") + String(m).padStart(2,"0") + ":" + String(x).padStart(2,"0");
+};
+const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+
+function showTip(){
+  const tip = document.getElementById("tip");
+  tip.style.display = "block";
+  tip.innerHTML = location.protocol === "file:"
+    ? '直接打开文件时部分浏览器不允许读本地音频。想要「播放 + 字幕跟随」，请双击同目录的 <b>开始播放.bat</b>，它会用本地服务打开这个页面。'
+    : '当前是预览模式，读不到本地音频。<b>双击工作目录里的「开始播放.bat」</b>，用弹出的地址打开即可边听边看字幕。';
+}
+if(location.protocol === "file:") showTip();
+else fetch("/ping",{cache:"no-store"}).then(r=>r.ok?r.text():Promise.reject()).then(t=>{
+  if(t.trim() !== "ok") throw new Error("not local");
+}).catch(showTip);
+
+document.getElementById("stats").innerHTML = [
+  ["音频片段", D.meta.tracks, "clips"],
+  ["字幕条数", D.meta.cues.toLocaleString(), "subtitles"],
+  ["总时长", D.meta.hours + " 小时", "hours"],
+  ["有音频", D.meta.withAudio, "playable"],
+  ["blocks", (D.tracks.filter(t=>t.part==="blocks").length), "D:\\viaudio"],
+  ["music", (D.tracks.filter(t=>t.part==="music").length), "C:\\viaudio_video"],
+].map(([zh,v,en])=>`<div class="stat"><b>${v}</b>${zh}<span style="opacity:.6">${en}</span></div>`).join("")
+  + `<div class="stat" style="background:transparent;border:none;color:#b3a8a1;font-size:11px">build ${D.meta.build||""}</div>`;
+
+const stSel = document.getElementById("st"), catSel = document.getElementById("cat");
+D.stations.forEach(s=>{
+  const o=document.createElement("option"); o.value=s.k;
+  o.textContent = (s.zh && s.zh!==s.k ? s.zh+" · "+s.k : s.k) + ` (${s.c})`;
+  stSel.appendChild(o);
+});
+D.cats.forEach(c=>{
+  const o=document.createElement("option"); o.value=c.k;
+  o.textContent = `${c.zh} · ${c.en} (${c.c})`;
+  catSel.appendChild(o);
+});
+
+const idx = new Map();
+T.forEach(t=>{
+  const lines=(C[t.n]||[]).map(x=>x[2]+" "+x[3]).join(" ");
+  t._s=(t.t+" "+lines+" "+(t.zh||"")+" "+t.st+" "+t.pg).toLowerCase();
+});
+
+let view=[], shown=0, sel=null;
+const listEl=document.getElementById("list"), detEl=document.getElementById("detail");
+
+function compute(){
+  const q=document.getElementById("q").value.trim().toLowerCase();
+  const st=stSel.value, cat=catSel.value;
+  view = T.filter(t=>{
+    if(st && t.st!==st) return false;
+    if(cat && t.cat!==cat) return false;
+    if(q && !t._s.includes(q)) return false;
+    return true;
+  });
+  const s=document.getElementById("sort").value;
+  if(s==="dur") view=view.slice().sort((a,b)=>b.dur-a.dur);
+  if(s==="cc") view=view.slice().sort((a,b)=>b.cc-a.cc);
+  render(true);
+}
+
+function markHit(t, i, q, total){
+  const L=(C[t.n]||[])[i];
+  if(!L) return "";
+  const qe = esc(q).toLowerCase();
+  let txt = (L[3]||"").toLowerCase().includes(q) ? L[3] : L[2];
+  let s = esc(txt);
+  const pos = s.toLowerCase().indexOf(qe);
+  if(pos >= 0) s = s.slice(0,pos) + "<mark>" + s.slice(pos, pos+qe.length) + "</mark>" + s.slice(pos+qe.length);
+  return `<span class="hts">${fmt(L[0])}</span><span class="htx">${s}</span>`;
+}
+
+function matchesOf(t, q){
+  const lines = C[t.n]||[];
+  const hits = [];
+  for(let i=0;i<lines.length;i++){
+    const L = lines[i];
+    if((L[2]+" "+L[3]).toLowerCase().includes(q)){
+      hits.push(i);
+      if(hits.length >= 300) break;
+    }
+  }
+  return hits;
+}
+
+const ROW_HITS = new Map();
+
+function expandHits(row, t, q){
+  const all = ROW_HITS.get(t.n) || [];
+  row.querySelectorAll(".hit").forEach(e=>e.remove());
+  const frag = document.createDocumentFragment();
+  all.forEach(i=>{
+    const d = document.createElement("div");
+    d.className = "hit"; d.dataset.cue = i;
+    d.innerHTML = markHit(t, i, q);
+    d.onclick = ev=>{ ev.stopPropagation(); openTrack(t.n, row, true, i); };
+    frag.appendChild(d);
+  });
+  const c = document.createElement("div");
+  c.className = "hit collapse";
+  c.textContent = `收起（共 ${all.length} 处）`;
+  c.onclick = ev=>{ ev.stopPropagation(); render(true); };
+  frag.appendChild(c);
+  row.appendChild(frag);
+}
+
+function render(reset){
+  if(reset){ listEl.innerHTML=""; shown=0; }
+  const qEl = document.getElementById("q");
+  const q = qEl.value.trim().toLowerCase();
+  const batch=view.slice(shown, shown+180);
+  const frag=document.createDocumentFragment();
+  batch.forEach(t=>{
+    const r=document.createElement("div");
+    r.className="row"+(t.n===sel?" sel":"")+(curTrack&&t.n===curTrack.n&&!audio.paused?" playing":"");
+    r.dataset.n=t.n;
+    const c=catMap[t.cat];
+    let hits=[], total=0, hitHTML="";
+    if(q){
+      const all = matchesOf(t, q);
+      ROW_HITS.set(t.n, all);
+      total = all.length;
+      hits = all.slice(0, 2);
+      if(hits.length){
+        hitHTML = hits.map((i,k)=>`<div class="hit" data-cue="${i}">${markHit(t,i,q)}${k===hits.length-1&&total>hits.length?`<span class="more">+${total-hits.length}</span>`:""}</div>`).join("");
+      }
+    } else {
+      ROW_HITS.delete(t.n);
+    }
+    r.innerHTML=
+      `<div class="t">${esc(t.t)}</div>
+       <div class="d">${fmt(t.dur)}</div>
+       <div class="m"><span class="badge">${c?c.zh:t.cat}</span>${esc(t.st)}${t.bank?` · <span class="bs">${esc(t.bank)}/${esc(t.esid||"")}</span>`:""} · ${t.cc} 条</div>
+       <div class="d"></div>
+       ${hitHTML}`;
+    r.onclick=()=>openTrack(t.n, r, true, null);
+    r.querySelectorAll(".hit").forEach(h=>{
+      h.onclick=(ev)=>{
+        ev.stopPropagation();
+        openTrack(t.n, r, true, +h.dataset.cue);
+      };
+    });
+    const moreEl = r.querySelector(".more");
+    if(moreEl) moreEl.onclick = ev=>{ ev.stopPropagation(); expandHits(r, t, q); };
+    frag.appendChild(r);
+  });
+  listEl.appendChild(frag);
+  shown+=batch.length;
+  const old=document.getElementById("more"); if(old) old.remove();
+  if(shown<view.length && view.length>180){
+    const b=document.createElement("button"); b.id="more";
+    b.textContent=`继续加载 · Load more（已显示 ${shown} / ${view.length}）`;
+    b.onclick=()=>render(false); listEl.appendChild(b);
+  }
+  if(!view.length) listEl.innerHTML='<div class="empty">没有匹配的片段 · No match</div>';
+}
+
+function tsSrt(s){
+  const ms=Math.round(s*1000), h=Math.floor(ms/3600000), m=Math.floor(ms%3600000/60000), x=Math.floor(ms%60000/1000), r=ms%1000;
+  return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(x).padStart(2,"0")},${String(r).padStart(3,"0")}`;
+}
+function srtOf(t){
+  return (C[t.n]||[]).map((c,i)=>`${i+1}\n${tsSrt(c[0])} --> ${tsSrt(c[1])}\n${c[2]}\n${c[3]}\n`).join("\n");
+}
+
+const audio = new Audio();
+audio.preload = "metadata";
+let curTrack = null, curLines = [], activeIdx = -1;
+let contOn = false, rateVal = 1;
+
+function audioURL(a){
+  if(!a) return "";
+  if(location.protocol === "file:"){
+    const base = a[0] === "D" ? "D:/viaudio/" : "C:/viaudio_video/";
+    return "file:///" + encodeURI(base + a.slice(2));
+  }
+  return "/audio?p=" + encodeURIComponent(a);
+}
+
+function markActive(i, scroll){
+  if(i === activeIdx) return;
+  activeIdx = i;
+  detEl.querySelectorAll(".line.active").forEach(e=>e.classList.remove("active"));
+  if(i < 0) return;
+  const el = detEl.querySelector('.line[data-i="'+i+'"]');
+  if(!el) return;
+  el.classList.add("active");
+  if(scroll) el.scrollIntoView({block:"nearest", behavior:"smooth"});
+}
+
+function findCue(t){
+  let lo=0, hi=curLines.length-1, ans=-1;
+  while(lo<=hi){
+    const mid=(lo+hi)>>1;
+    if(curLines[mid][0] <= t + 0.08){ ans=mid; lo=mid+1; } else hi=mid-1;
+  }
+  if(ans>=0 && t > curLines[ans][1] + 0.4) return -1;
+  return ans;
+}
+
+function tick(){
+  if(!curTrack) return;
+  const ct = audio.currentTime || 0;
+  const dur = audio.duration || curTrack.dur || 0;
+  const ctEl = document.getElementById("ct"), dtEl = document.getElementById("dt"), bar = document.getElementById("seek");
+  if(ctEl) ctEl.textContent = fmt(ct);
+  if(dtEl) dtEl.textContent = isFinite(dur) && dur ? fmt(dur) : fmt(curTrack.dur);
+  if(bar && !bar.dataset.drag) bar.value = dur ? Math.round(ct/dur*1000) : 0;
+  if(!audio.paused) markActive(findCue(ct), true);
+}
+
+audio.addEventListener("timeupdate", tick);
+audio.addEventListener("loadedmetadata", tick);
+audio.addEventListener("play", ()=>{ setPP(); tick(); });
+audio.addEventListener("pause", setPP);
+audio.addEventListener("ended", ()=>{
+  setPP();
+  if(contOn && curTrack){
+    const i = view.findIndex(x=>x.n===curTrack.n);
+    if(i>=0 && i+1<view.length) openTrack(view[i+1].n, null, true);
+  }
+});
+
+function setPP(){
+  const b = document.getElementById("pp");
+  if(b) b.textContent = audio.paused ? "▶" : "❚❚";
+  if(curTrack) document.querySelectorAll(".row").forEach(r=>{
+    r.classList.toggle("playing", +r.dataset.n === curTrack.n && !audio.paused);
+  });
+}
+
+function openTrack(n, row, autoplay, cueIdx){
+  sel=n;
+  const jump = (cueIdx!=null && (C[n]||[])[cueIdx]) ? (C[n]||[])[cueIdx][0] : null;
+  if(jump!=null) autoplay = true;
+  document.querySelectorAll(".row.sel").forEach(e=>e.classList.remove("sel"));
+  if(row) row.classList.add("sel");
+  else {
+    const el = listEl.querySelector('.row[data-n="'+n+'"]');
+    if(el){ el.classList.add("sel"); el.scrollIntoView({block:"nearest"}); }
+  }
+  const t=T.find(x=>x.n===n);
+  if(!t) return;
+  const sameTrack = !!(curTrack && curTrack.n === n && t.a);
+  const c=catMap[t.cat], lines=C[n]||[];
+  curTrack = t; curLines = lines; activeIdx = -1;
+
+  detEl.innerHTML=`
+    <h2 class="d-title">${esc(t.t)}</h2>
+    ${t.zh&&t.zh!==t.t&&t.zh!==t.st?`<div class="d-zh">${esc(t.zh)}</div>`:""}
+    <div class="d-meta">
+      <span class="chip">${t.zh&&t.zh!==t.st?esc(t.zh)+" · "+esc(t.st):esc(t.st)}</span>
+      ${t.pg&&t.pg!==t.st?`<span class="chip">${esc(t.pg)}</span>`:""}
+      <span class="chip">${c?c.zh:t.cat}</span>
+      <span class="chip">${fmt(t.dur)}</span>
+      <span class="chip">${lines.length} 条字幕</span>
+      ${t.q?`<span class="chip">${esc(t.q)}</span>`:""}
+      <span class="chip mono">#${t.n}</span>
+      ${t.part?`<span class="chip p-${t.part}">${t.part} 分区</span>`:""}
+    </div>
+    ${t.part==="music"?`<div class="extract">
+      <span><span class="kx">分区</span><span class="kv">music</span></span>
+      <span><span class="kx">file</span><span class="kv">${esc(t.fname)}</span></span>
+      <span><span class="kx">size</span><span class="kv">${Number(t.fsize||t.bsize||0).toLocaleString()} B</span></span>
+      <button id="cpx">复制</button>
+    </div>`:(t.bank?`<div class="extract">
+      <span><span class="kx">分区</span><span class="kv">blocks</span></span>
+      <span><span class="kx">bank</span><span class="kv">0x${esc(t.bank)}</span></span>
+      <span><span class="kx">stream</span><span class="kv">${esc(t.esid||t.sid||"")}</span></span>
+      ${t.bsize?`<span><span class="kx">size</span><span class="kv">${Number(t.bsize).toLocaleString()} B</span></span>`:""}
+      ${t.sidx!==""?`<span><span class="kx">index</span><span class="kv">${esc(t.sidx)}</span></span>`:""}
+      <button id="cpx">复制</button>
+    </div>`:"")}
+    <div class="player">
+      <button class="pp" id="pp">▶</button>
+      <div class="ptime"><b id="ct">0:00</b> / <span id="dt">${fmt(t.dur)}</span></div>
+      <input id="seek" type="range" min="0" max="1000" value="0" step="1">
+      <select id="rate" title="播放速度">
+        <option value="0.75">0.75×</option><option value="1">1×</option>
+        <option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+      </select>
+      <label class="cont"><input type="checkbox" id="cont" ${contOn?"checked":""}> 连播</label>
+    </div>
+    <div class="actions">
+      <button class="pri" id="dla">下载音频</button>
+      <button id="dl">下载双语 SRT</button>
+      <button id="cp">复制全文</button>
+      <button id="cpen">Copy English only</button>
+    </div>
+    <div>${lines.map((l,i)=>`<div class="line" data-i="${i}">
+        <div class="ts">${fmt(l[0])}</div>
+        <div><div class="en">${esc(l[2])}</div><div class="zh">${esc(l[3])}</div></div>
+      </div>`).join("")}</div>`;
+  detEl.scrollTop=0;
+  if(cueIdx!=null){
+    markActive(cueIdx, false);
+    const el0 = detEl.querySelector('.line[data-i="'+cueIdx+'"]');
+    if(el0) el0.scrollIntoView({block:"center"});
+  }
+
+  audio.pause();
+  if(t.a){
+    if(!sameTrack || !audio.getAttribute("src")){
+      audio.removeAttribute("src");
+      audio.src = audioURL(t.a);
+      audio.load();
+    }
+    audio.playbackRate = rateVal;
+    if(autoplay) audio.play().catch(()=>{});
+    let tries = 0;
+    const apply = ()=>{
+      if(audio.readyState < 1 && tries < 80){ tries++; setTimeout(apply, 50); return; }
+      const d = audio.duration || t.dur || 0;
+      const pos = jump!=null ? (d > 0.3 ? Math.min(jump + 0.03, d - 0.05) : jump) : 0;
+      try{ audio.currentTime = Math.max(0, pos); }catch(e){}
+      if(jump!=null){
+        markActive(cueIdx, true);
+        const el = detEl.querySelector('.line[data-i="'+cueIdx+'"]');
+        if(el) el.scrollIntoView({block:"center"});
+      }
+      tick();
+      if(autoplay) audio.play().catch(()=>{});
+    };
+    apply();
+  }
+  const rateSel = document.getElementById("rate");
+  rateSel.value = String(rateVal);
+  document.getElementById("cont").onchange = e=>{ contOn = e.target.checked; };
+
+  document.getElementById("pp").onclick = ()=>{
+    if(!t.a) return;
+    if(audio.paused) audio.play().catch(()=>{}); else audio.pause();
+  };
+  const bar = document.getElementById("seek");
+  bar.onpointerdown = ()=>{ bar.dataset.drag = "1"; };
+  bar.onpointerup = ()=>{
+    const dur = audio.duration || t.dur || 0;
+    if(dur) audio.currentTime = bar.value/1000*dur;
+    delete bar.dataset.drag;
+  };
+  document.getElementById("rate").onchange = e=>{
+    rateVal = parseFloat(e.target.value) || 1;
+    audio.playbackRate = rateVal;
+  };
+  detEl.querySelectorAll(".line").forEach(el=>{
+    el.onclick = ()=>{
+      const i = +el.dataset.i, cue = lines[i];
+      if(!t.a) return;
+      const dur = audio.duration || t.dur || 0;
+      const target = cue[0] + 0.03;
+      audio.currentTime = dur ? Math.min(target, Math.max(0, dur - 0.03)) : target;
+      markActive(i, true);
+      audio.play().catch(()=>{});
+    };
+  });
+
+  const copy=async(txt)=>{
+    try{ await navigator.clipboard.writeText(txt); }
+    catch(e){ const ta=document.createElement("textarea"); ta.value=txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+  };
+  document.getElementById("dla").onclick=()=>{
+    if(!t.a) return;
+    const ext = /\.ogg$/i.test(t.a) ? ".ogg" : ".opus";
+    const base = (t.t || "audio").replace(/[\\/:*?"<>|]/g,"_").slice(0,90);
+    const a = document.createElement("a");
+    a.href = audioURL(t.a);
+    a.download = `${base} [${t.bank}_${t.esid || t.sid || "00000000"}]${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
+  document.getElementById("dl").onclick=()=>{
+    const blob=new Blob(["\ufeff"+srtOf(t)],{type:"text/plain;charset=utf-8"});
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download=(t.t.replace(/[\\/:*?"<>|]/g,"_"))+".srt";
+    a.click(); URL.revokeObjectURL(a.href);
+  };
+  document.getElementById("cp").onclick=()=>copy(lines.map(l=>l[2]+"\n"+l[3]).join("\n\n"));
+  document.getElementById("cpen").onclick=()=>copy(lines.map(l=>l[2]).join("\n"));
+  const cpx = document.getElementById("cpx");
+  if(cpx) cpx.onclick=()=>{
+    if(t.part === "music"){
+      copy(`分区=music\nfile=${t.fname}\nsize=${t.fsize || t.bsize}\npath=${t.a}`);
+    } else {
+      copy(`分区=blocks\naudio_id=${t.tid}\nbank=0x${t.bank}\nstream=${t.esid||t.sid}` +
+        (t.bsize?`\nsize=${t.bsize}`:"") + (t.sidx!==""?`\nstream_index=${t.sidx}`:"") +
+        `\narchive=audio.rpf\nrange: 0x${t.bank}..0x${(parseInt(t.bank,16)+(Number(t.bsize)||0)).toString(16)}`);
+    }
+  };
+  setPP();
+}
+
+document.getElementById("q").addEventListener("input",()=>{clearTimeout(window._t);window._t=setTimeout(compute,160)});
+["st","cat","sort"].forEach(id=>document.getElementById(id).addEventListener("change",compute));
+document.addEventListener("keydown",e=>{
+  if(e.key==="/"&&document.activeElement.tagName!=="INPUT"){e.preventDefault();document.getElementById("q").focus();return;}
+  if(e.code==="Space"&&!["INPUT","SELECT","TEXTAREA"].includes(document.activeElement.tagName)){
+    e.preventDefault();
+    if(!curTrack||!curTrack.a) return;
+    if(audio.paused) audio.play().catch(()=>{}); else audio.pause();
+  }
+});
+compute();
+</script>
+</body>
+</html>

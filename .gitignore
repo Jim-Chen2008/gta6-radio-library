@@ -1,0 +1,20 @@
+# 临时文件与音频数据（不上传）
+_rename_backup/
+_served.html
+_do_rename.py
+*.sqlite
+*.sqlite-journal
+*.opus
+*.ogg
+*.wav
+*.mp3
+
+# 系统文件
+Thumbs.db
+desktop.ini
+.DS_Store
+__pycache__/
+*.pyc
+
+# 本地工作区记录
+.workbuddy/
